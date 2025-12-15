@@ -1,0 +1,1597 @@
+@extends('admin.layout.layout')
+
+@section('content')
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
+
+    <main class="app-main">
+        <!-- Header del Contenido -->
+        <div class="app-content-header">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-sm-6">
+                        <h3 class="mb-0">Product Management</h3>
+                    </div>
+                    <div class="col-sm-6">
+                        <ol class="breadcrumb float-sm-end">
+                            <li class="breadcrumb-item"><a href="#">Home</a></li>
+                            <li class="breadcrumb-item active" aria-current="page">{{ $title }}</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenido Principal -->
+        <div class="app-content">
+            <div class="container-fluid">
+                <div class="row g-4">
+                    <div class="col-md-8">
+                        <div class="card card-primary card-outline mb-4">
+                            <div class="card-header">
+                                <div class="card-title">{{ $title }}</div>
+                            </div>
+
+                            <!-- Mensajes de Sesión -->
+                            @if (Session::has('error_message'))
+                                <div class="alert alert-danger alert-dismissible fade show m-3" role="alert">
+                                    <strong>Error</strong> {{ Session::get('error_message') }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"
+                                        aria-label="Close"></button>
+                                </div>
+                            @endif
+
+                            @if (Session::has('success_message'))
+                                <script>
+                                    document.addEventListener('DOMContentLoaded', function() {
+                                        iziToast.success({
+                                            title: 'Éxito',
+                                            message: '{{ Session::get('success_message') }}',
+                                            position: 'topRight',
+                                            timeout: 3000,
+                                            progressBar: true,
+                                            close: true
+                                        });
+                                    });
+                                </script>
+                            @endif
+
+                            <!-- Errores de Validación -->
+                            @foreach ($errors->all() as $error)
+                                <div class="alert alert-danger alert-dismissible fade show m-3" role="alert">
+                                    <strong>Error!</strong> {!! $error !!}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"
+                                        aria-label="Close"></button>
+                                </div>
+                            @endforeach
+
+                            <!-- Formulario del Producto -->
+                            <form name="productForm" id="productForm"
+                                action="{{ isset($product) ? route('products.update', $product->id) : route('products.store') }}"
+                                method="POST">
+                                @csrf
+                                @if (isset($product))
+                                    @method('PUT')
+                                @endif
+
+                                <div class="card-body">
+                                    <!-- Sección: Categoría -->
+                                    <div class="mb-3">
+                                        <label for="category_id">Category Level Select Category*</label>
+                                        <select name="category_id" class="form-control" style="field-sizing:content;">
+                                            <option value="">Select</option>
+                                            @foreach ($getCategories as $cat)
+                                                <option value="{{ $cat['id'] }}" @selected(old('category_id', $product->category_id ?? null) == $cat['id'])>
+                                                    {{ $cat['name'] }}
+                                                </option>
+
+                                                @if (!empty($cat['subcategories']))
+                                                    @foreach ($cat['subcategories'] as $subcat)
+                                                        <option value="{{ $subcat['id'] }}" @selected(old('category_id', $product->category_id ?? null) == $subcat['id'])>
+                                                            &nbsp;&nbsp;» {{ $subcat['name'] }}
+                                                        </option>
+
+                                                        @if (!empty($subcat['subcategories']))
+                                                            @foreach ($subcat['subcategories'] as $subsubcat)
+                                                                <option value="{{ $subsubcat['id'] }}"
+                                                                    @selected(old('category_id', $product->category_id ?? null) == $subsubcat['id'])>
+                                                                    &nbsp;&nbsp;&nbsp;&nbsp;» {{ $subsubcat['name'] }}
+                                                                </option>
+                                                            @endforeach
+                                                        @endif
+                                                    @endforeach
+                                                @endif
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.css"
+                                        rel="stylesheet">
+
+                                    <style>
+                                        /* Estilo al pasar el cursor o al navegar con el teclado */
+                                        .ts-dropdown [data-selectable].option.active,
+                                        .ts-dropdown [data-selectable].option:hover,
+                                        .ts-dropdown [data-selectable].option:focus {
+                                            background-color: #007bff;
+                                            /* Color de fondo azul */
+                                            color: #fff;
+                                            /* Color del texto blanco */
+                                        }
+
+                                        /* Estilo para las opciones seleccionadas */
+                                        .ts-dropdown [data-selectable].option.selected {
+                                            background-color: #0056b3;
+                                            /* Un azul más oscuro */
+                                            color: #fff;
+                                        }
+                                    </style>
+
+                                    <div class="mb-3">
+                                        <label for="other_categories">Select Other Category*</label>
+                                        <select name="other_categories[]" id="other_categories" multiple>
+                                            @php
+                                                $selectedCategories =
+                                                    !empty($product) && isset($product->otherCategories)
+                                                        ? $product->otherCategories->pluck('category_id')->toArray()
+                                                        : [];
+                                            @endphp
+
+                                            @foreach ($getCategories as $cat)
+                                                <option value="{{ $cat['id'] }}"
+                                                    {{ in_array($cat['id'], $selectedCategories) ? 'selected' : '' }}>
+                                                    {{ $cat['name'] }}
+                                                </option>
+
+                                                @if (!empty($cat['subcategories']))
+                                                    @foreach ($cat['subcategories'] as $subcat)
+                                                        <option value="{{ $subcat['id'] }}"
+                                                            {{ in_array($subcat['id'], $selectedCategories) ? 'selected' : '' }}>
+                                                            &nbsp;&nbsp;» {{ $subcat['name'] }}
+                                                        </option>
+                                                    @endforeach
+                                                @endif
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <button type="button" id="select-all" class="btn btn-success">Seleccionar
+                                            todo</button>
+                                        <button type="button" id="deselect-all" class="btn btn-danger">Deseleccionar
+                                            todo</button>
+                                    </div>
+
+                                    <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
+                                    <script>
+                                        document.addEventListener("DOMContentLoaded", function() {
+                                            // Inicializa Tom-Select y guarda la instancia en una variable
+                                            const tomSelectInstance = new TomSelect("#other_categories", {
+                                                plugins: ['remove_button'],
+                                                persist: false,
+                                                create: false,
+                                                hideSelected: true,
+                                                maxItems: null,
+                                                render: {
+                                                    // Se mantiene vacío, ya que los estilos se manejan con CSS
+                                                }
+                                            });
+
+                                            // Agrega el evento al botón "Seleccionar todo"
+                                            document.getElementById('select-all').addEventListener('click', function() {
+                                                // Obtiene todos los valores del selector
+                                                const allValues = Object.keys(tomSelectInstance.options);
+                                                // Agrega todos los valores a la selección actual
+                                                tomSelectInstance.setValue(allValues);
+                                            });
+
+                                            // Agrega el evento al botón "Deseleccionar todo"
+                                            document.getElementById('deselect-all').addEventListener('click', function() {
+                                                // Limpia todas las selecciones
+                                                tomSelectInstance.clear();
+                                            });
+                                        });
+                                    </script>
+                                    <!-- Sección: Marca -->
+                                    <div class="mb-3">
+                                        <label for="brand_id">Brand</label>
+                                        <select name="brand_id" class="form-control">
+                                            <option value="">Select</option>
+                                            @foreach ($brands as $brand)
+                                                <option value="{{ $brand['id'] }}"
+                                                    {{ old('brand_id', $product->brand_id ?? '') == $brand['id'] ? 'selected' : '' }}>
+                                                    {{ $brand['name'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <!-- Sección: Información Básica -->
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_name">Product Name*</label>
+                                        <input type="text" class="form-control" id="product_name" name="product_name"
+                                            value="{{ old('product_name', $product->product_name ?? '') }}"
+                                            placeholder="Enter Product Name">
+                                    </div>
+                                    @if (!empty($product->id))
+                                        <div class="mb-3">
+                                            <label class="form-label" for="product_url">Product URL* </label>
+                                            <input type="text" class="form-control" id="product_url" name="product_url"
+                                                value="{{ old('product_url', $product->product_url ?? '') }}"
+                                                placeholder="Enter Product URL">
+                                        </div>
+                                    @endif
+
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_code">Product Code*</label>
+                                        <input type="text" class="form-control" id="product_code" name="product_code"
+                                            value="{{ old('product_code', $product->product_code ?? '') }}"
+                                            placeholder="Enter Product Code">
+                                    </div>
+
+                                    <!-- Sección: Color y Familia de Colores -->
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_color">Product Color*</label>
+                                        <input type="text" class="form-control" id="product_color" name="product_color"
+                                            value="{{ old('product_color', $product->product_color ?? '') }}"
+                                            placeholder="Enter Product Color">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label" for="family_color">Family Color*</label>
+                                        <select name="family_color" class="form-control">
+                                            <option value="">Please Select</option>
+                                            @foreach (\App\Models\Color::all() as $color)
+                                                <option value="{{ $color->name }}" @selected(old('family_color', $product->family_color ?? null) == $color->name)>
+                                                    {{ $color->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <!-- Sección: Precios y Descuentos -->
+                                    <div class="mb-3">
+                                        <label class="form-label" for="group_code">Group Code</label>
+                                        <input type="text" class="form-control" id="group_code" name="group_code"
+                                            value="{{ old('group_code', $product->group_code ?? '') }}"
+                                            placeholder="Enter Group Code">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_price">Product Price*</label>
+                                        <input type="text" class="form-control" id="product_price"
+                                            name="product_price"
+                                            value="{{ old('product_price', $product->product_price ?? '') }}"
+                                            placeholder="Enter Product Price">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_weight">Product (GRAM)</label>
+                                        <input type="text" class="form-control" id="product_weight"
+                                            name="product_weight"
+                                            value="{{ old('product_weight', $product->product_weight ?? '') }}"
+                                            placeholder="Enter Product Weight">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_gst">Product (%)</label>
+                                        <input type="text" class="form-control" id="product_gst" name="product_gst"
+                                            value="{{ old('product_gst', $product->product_gst ?? '') }}"
+                                            placeholder="Enter Product Gst">
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label" for="product_discount">Product Discount</label>
+                                        <input type="number" step="0.01" class="form-control" id="product_discount"
+                                            name="product_discount"
+                                            value="{{ old('product_discount', $product->product_discount ?? '') }}"
+                                            placeholder="Enter Product Discount">
+                                    </div>
+
+                                    <!-- Sección: Atributos del Producto -->
+                                    <div class="mb-3">
+                                        <label class="form-label mb-1">Product Attributes</label>
+                                        <div class="field_wrapper">
+                                            <div class="d-flex align-items-center gap-2 mb-2 attribute_row">
+                                                <input name="size[]" type="text" class="form-control flex-fill col-2"
+                                                    placeholder="Size">
+                                                <input name="sku[]" type="text" class="form-control flex-fill col-2"
+                                                    placeholder="SKU">
+                                                <input name="price[]" type="text" class="form-control flex-fill col-2"
+                                                    placeholder="Price">
+                                                <input name="stock[]" type="text" class="form-control flex-fill col-2"
+                                                    placeholder="Stock">
+                                                <input name="sort[]" type="text" class="form-control flex-fill col-2"
+                                                    placeholder="Sort">
+                                                <div style="width: 60px;">
+                                                    <a href="javascript:void(0);"
+                                                        class="btn btn-sm btn-success add_button" title="Add Row">
+                                                        <i class="fa fa-plus"></i>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Atributos Existentes -->
+                                    @if (isset($product['attributes']) && $product['attributes']->isNotEmpty())
+                                        <div class="mb-3">
+                                            <label class="form-label mb-1">Existing Product Attributes</label>
+                                            <div class="table-responsive">
+                                                <table class="table table-bordered align-middle mb-0">
+                                                    <thead class="table-light text-center">
+                                                        <tr>
+                                                            <th style="width: 15%;">Size</th>
+                                                            <th style="width: 15%;">SKU</th>
+                                                            <th style="width: 15%;">Price</th>
+                                                            <th style="width: 15%;">Stock</th>
+                                                            <th style="width: 15%;">Sort</th>
+                                                            <th style="width: 15%;">Actions</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($product['attributes'] as $attribute)
+                                                            <input type="hidden" name="attrId[]"
+                                                                value="{{ $attribute['id'] }}">
+                                                            <tr class="text-center">
+                                                                <td>{{ $attribute['size'] }}</td>
+                                                                <td>{{ $attribute['sku'] }}</td>
+                                                                <td>
+                                                                    <input type="number" name="update_price[]"
+                                                                        value="{{ $attribute['price'] }}"
+                                                                        class="form-control text-center" required>
+                                                                </td>
+                                                                <td>
+                                                                    <input type="number" name="update_stock[]"
+                                                                        value="{{ $attribute['stock'] }}"
+                                                                        class="form-control text-center" required>
+                                                                </td>
+                                                                <td>
+                                                                    <input type="number" name="update_sort[]"
+                                                                        value="{{ $attribute['sort'] }}"
+                                                                        class="form-control text-center" required>
+                                                                </td>
+                                                                <td>
+                                                                    @if ($attribute['status'] == 1)
+                                                                        <a href="javascript:void(0)"
+                                                                            class="updateAttributeStatus"
+                                                                            data-attribute-id="{{ $attribute->id }}"
+                                                                            style="color:#3f6ed3">
+                                                                            <i class="fas fa-toggle-on"
+                                                                                data-status="Active"></i>
+                                                                        </a>
+                                                                    @else
+                                                                        <a href="javascript:void(0)" style="color:grey"
+                                                                            class="updateAttributeStatus"
+                                                                            data-attribute-id="{{ $attribute->id }}">
+                                                                            <i class="fas fa-toggle-off"
+                                                                                data-status="Inactive"></i>
+                                                                        </a>
+                                                                    @endif
+                                                                    <a title="Delete Attribute" href="javascript:void(0)"
+                                                                        class="confirmDelete text-danger"
+                                                                        data-module="product-attribute"
+                                                                        data-id="{{ $attribute['id'] }}">
+                                                                        <i class="fas fa-trash-alt"></i>
+                                                                    </a>
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <!-- Sección: Imágenes -->
+                                    <div class="mb-3 m-2">
+                                        <label for="mainImageDropzone" class="form-label">
+                                            Product Main Image (Max 500 KB)
+                                        </label>
+                                        <div class="dropzone" id="mainImageDropzone"></div>
+                                        <input type="hidden" name="main_image" id="main_image_hidden">
+                                        <div id="mainImageDropzoneError" class="text-danger mt-1" style="display: none;">
+                                        </div>
+
+                                        @if (!empty($product->main_image) && file_exists(public_path('front/images/products/' . $product->main_image)))
+                                            <div class="sortable-wrapper d-flex gap-3 py-2">
+                                                <div class="sortable-item" style="width: 120px;">
+                                                    <div class="d-flex flex-column align-items-center">
+                                                        <div class="position-relative mb-2">
+                                                            <a target="_blank"
+                                                                href="{{ url('front/images/products/' . $product->main_image) }}">
+                                                                <img src="{{ url('product-image/thumbnail/' . $product->main_image) }}"
+                                                                    style="width: 80px; height: 80px; object-fit: cover;"
+                                                                    alt="Main product image">
+                                                            </a>
+                                                            <a href="javascript:void(0)"
+                                                                class="confirmDeleted btn btn-sm btn-link p-0 m-0 border-0 position-absolute"
+                                                                style="top: -8px; right: -8px;"
+                                                                data-module="product-main-image"
+                                                                data-id="{{ $product->id }}"
+                                                                data-image="{{ $product->main_image }}">
+                                                                <i class="fa fa-trash text-danger"></i>
+                                                            </a>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <!-- Sección: Imágenes Alternativas -->
+                                    <div class="mb-3 m-2">
+                                        <label for="productImagesDropzone" class="form-label">
+                                            Alternate Product Images (Multiple Uploads Allowed, Max 500 KB)
+                                        </label>
+
+                                        <div class="dropzone" id="productImagesDropzone"></div>
+                                        <input type="hidden" name="product_images" id="product_images_hidden">
+
+                                        {{-- Solo mostrar esta sección si estamos editando un producto existente --}}
+                                        @isset($product)
+                                            @if ($product->relationLoaded('product_images') && $product->product_images->isNotEmpty())
+                                                @if ($product->product_images->count() > 1)
+                                                    <p class="drag-instruction text-muted small mt-2">
+                                                        <i class="fas fa-arrows-alt me-1"></i>
+                                                        Drag and drop images below to reorder them.
+                                                    </p>
+                                                @endif
+
+                                                <div id="sortable-images"
+                                                    class="sortable-wrapper d-flex gap-3 overflow-auto py-2">
+                                                    @foreach ($product->product_images as $img)
+                                                        @if ($img->image && file_exists(public_path('front/images/products/' . $img->image)))
+                                                            <div class="sortable-item" data-id="{{ $img->id }}"
+                                                                style="width: 120px;">
+                                                                <div class="d-flex flex-column align-items-center">
+                                                                    <div class="position-relative mb-2">
+                                                                        <a target="_blank"
+                                                                            href="{{ url('front/images/products/' . $img->image) }}">
+                                                                            <img src="{{ url('product-image/thumbnail/' . $img->image) }}"
+                                                                                class="img-thumbnail"
+                                                                                style="width: 80px; height: 80px; object-fit: cover;"
+                                                                                alt="Product image">
+                                                                        </a>
+                                                                        <a class="confirmDelete btn btn-sm btn-link p-0 m-0 border-0 position-absolute"
+                                                                            style="top: -8px; right: -8px;"
+                                                                            data-module="product-image"
+                                                                            data-id="{{ $img->id }}"
+                                                                            data-image="{{ $img->image }}">
+                                                                            <i class="fa fa-trash text-danger"></i>
+                                                                        </a>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        @endif
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        @endisset
+                                    </div>
+
+                                    <!-- Sección: Video -->
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="product_video_dropzone">Product Video (Max 2
+                                            MB)</label>
+                                        <div class="dropzone" id="productVideoDropzone"></div>
+                                        <input type="hidden" name="product_video" id="product_video_hidden">
+
+                                        @if (!empty($product->product_video))
+                                            <div class="d-flex align-items-center mt-2" style="gap: 10px;">
+                                                <a target="_blank"
+                                                    href="{{ url('front/videos/products/' . $product['product_video']) }}"
+                                                    class="btn btn-sm btn-info d-flex align-items-center"
+                                                    style="height: 32px;">
+                                                    <i class="fa fa-eye me-1"></i> Ver Video
+                                                </a>
+                                                <button type="button"
+                                                    class="confirmDelete btn btn-sm btn-link p-0 m-0 border-0"
+                                                    style="height: 32px; width: 32px;" data-module="product_video"
+                                                    data-id="{{ $product['id'] }}"
+                                                    data-image="{{ $product['product_video'] }}">
+                                                    <i class="fa fa-trash text-danger"></i>
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <!-- Sección: Descripciones y Meta -->
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="wash_care">Wash Care</label>
+                                        <textarea class="form-control" name="wash_care">{{ old('wash_care', $product->wash_care ?? '') }}</textarea>
+                                    </div>
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="product_description">Product Description</label>
+                                        <textarea class="form-control" name="description">{{ old('description', $product->description ?? '') }}</textarea>
+                                    </div>
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="search_keywords">Search Keywords</label>
+                                        <textarea class="form-control" name="search_keywords">{{ old('search_keywords', $product->search_keywords ?? '') }}</textarea>
+                                    </div>
+                                    @php
+                                        $filters = \App\Models\Filter::with([
+                                            'values' => function ($q) {
+                                                $q->where('status', 1)->orderBy('sort', 'asc');
+                                            },
+                                        ])
+                                            ->where('status', 1)
+                                            ->orderBy('sort', 'asc')
+                                            ->get();
+
+                                        $selectedValues = isset($product)
+                                            ? $product->filterValues->pluck('id')->toArray()
+                                            : [];
+                                    @endphp
+
+                                    @foreach ($filters as $filter)
+                                        <div class="mb-3">
+                                            <label>{{ ucwords($filter->filter_name) }}</label>
+                                            <select name="filter_values[{{ $filter->id }}]" class="form-control">
+                                                <option value="">-- Select {{ ucwords($filter->filter_name) }} --
+                                                </option>
+                                                @foreach ($filter->values as $value)
+                                                    <option value="{{ $value->id }}"
+                                                        {{ in_array($value->id, $selectedValues) ? 'selected' : '' }}>
+                                                        {{ ucfirst($value->value) }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endforeach
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="meta_title">Meta Title</label>
+                                        <input class="form-control" name="meta_title"
+                                            value="{{ old('meta_title', $product->meta_title ?? '') }}">
+                                    </div>
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="meta_description">Meta Description</label>
+                                        <input class="form-control" name="meta_description"
+                                            value="{{ old('meta_description', $product->meta_description ?? '') }}">
+                                    </div>
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="meta_keywords">Meta Keywords</label>
+                                        <input class="form-control" name="meta_keywords"
+                                            value="{{ old('meta_keywords', $product->meta_keywords ?? '') }}">
+                                    </div>
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="sort">Sort</label>
+                                        <input class="form-control" name="sort"
+                                            value="{{ old('sort', $product->sort ?? '') }}">
+                                    </div>
+
+                                    <div class="mb-3 m-2">
+                                        <label class="form-label" for="is_featured">Is Featured</label>
+                                        <select name="is_featured" class="form-select">
+                                            <option value="No" @selected(old('is_featured', $product->is_featured ?? 'No') == 'No')>No</option>
+                                            <option value="Yes" @selected(old('is_featured', $product->is_featured ?? 'No') == 'Yes')>Yes</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="card-footer">
+                                    <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+@endsection
+
+@section('scripts')
+    <!-- Scripts específicos para esta vista -->
+    <script>
+        // Validación del formulario
+        (() => {
+            'use strict';
+            const forms = document.querySelectorAll('.needs-validation');
+            Array.from(forms).forEach((form) => {
+                form.addEventListener('submit', (event) => {
+                    if (!form.checkValidity()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
+            });
+        })();
+    </script>
+@endsection
+
+
+
+
+
+
+@extends('admin.layout.layout')
+
+@section('content')
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <main class="app-main">
+        <!-- Header del Contenido Mejorado -->
+        <div class="app-content-header">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-sm-6">
+                        <h3 class="mb-0 text-primary">
+                            <i class="fas fa-cube me-2"></i>Product Management
+                        </h3>
+                    </div>
+                    <div class="col-sm-6">
+                        <ol class="breadcrumb float-sm-end">
+                            <li class="breadcrumb-item"><a href="#"><i class="fas fa-home"></i></a></li>
+                            <li class="breadcrumb-item active" aria-current="page">{{ $title }}</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenido Principal Mejorado -->
+        <div class="app-content">
+            <div class="container-fluid">
+                <div class="row g-4">
+                    <div class="col-12">
+                        <div class="card card-primary card-outline shadow-sm border-0">
+                            <div class="card-header bg-gradient-primary text-white py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <h5 class="card-title mb-0 text-white">
+                                        <i class="fas fa-edit me-2"></i>{{ $title }}
+                                    </h5>
+                                    <span class="badge bg-light text-primary fs-6">
+                                        <i class="fas fa-id-badge me-1"></i>
+                                        @if (isset($product))
+                                            Edit
+                                        @else
+                                            Create
+                                        @endif
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Mensajes de Sesión Mejorados -->
+                            @if (Session::has('error_message'))
+                                <div class="alert alert-danger alert-dismissible fade show m-4 border-0 shadow-sm"
+                                    role="alert">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-exclamation-triangle me-2 fs-5"></i>
+                                        <strong>Error:</strong> {{ Session::get('error_message') }}
+                                    </div>
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"
+                                        aria-label="Close"></button>
+                                </div>
+                            @endif
+
+                            @if (Session::has('success_message'))
+                                <script>
+                                    document.addEventListener('DOMContentLoaded', function() {
+                                        iziToast.success({
+                                            title: 'Éxito',
+                                            message: '{{ Session::get('success_message') }}',
+                                            position: 'topRight',
+                                            timeout: 3000,
+                                            progressBar: true,
+                                            close: true
+                                        });
+                                    });
+                                </script>
+                            @endif
+
+                            <!-- Errores de Validación Mejorados -->
+                            @foreach ($errors->all() as $error)
+                                <div class="alert alert-warning alert-dismissible fade show m-4 border-0 shadow-sm"
+                                    role="alert">
+                                    <div class="d-flex align-items-center">
+                                        <i class="fas fa-exclamation-circle me-2 fs-5"></i>
+                                        <strong>Advertencia!</strong> {!! $error !!}
+                                    </div>
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"
+                                        aria-label="Close"></button>
+                                </div>
+                            @endforeach
+
+                            <!-- Formulario del Producto Mejorado -->
+                            <form name="productForm" id="productForm"
+                                action="{{ isset($product) ? route('products.update', $product->id) : route('products.store') }}"
+                                method="POST" class="needs-validation" novalidate>
+                                @csrf
+                                @if (isset($product))
+                                    @method('PUT')
+                                @endif
+
+                                <div class="card-body p-4">
+                                    <!-- Sección: Categorías y Marcas -->
+                                    <div class="row g-4 mb-4">
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-tags me-2"></i>Categorías
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body">
+                                                    <!-- Categoría Principal -->
+                                                    <div class="mb-3">
+                                                        <label for="category_id" class="form-label fw-semibold">
+                                                            <i class="fas fa-star me-1 text-warning"></i>Categoría
+                                                            Principal*
+                                                        </label>
+                                                        <select name="category_id"
+                                                            class="form-select form-select-lg border-primary-subtle"
+                                                            style="field-sizing:content;">
+                                                            <option value="">Seleccionar Categoría</option>
+                                                            @foreach ($getCategories as $cat)
+                                                                <option value="{{ $cat['id'] }}"
+                                                                    @selected(old('category_id', $product->category_id ?? null) == $cat['id'])>
+                                                                    {{ $cat['name'] }}
+                                                                </option>
+                                                                @if (!empty($cat['subcategories']))
+                                                                    @foreach ($cat['subcategories'] as $subcat)
+                                                                        <option value="{{ $subcat['id'] }}"
+                                                                            @selected(old('category_id', $product->category_id ?? null) == $subcat['id'])>
+                                                                            &nbsp;&nbsp;» {{ $subcat['name'] }}
+                                                                        </option>
+                                                                        @if (!empty($subcat['subcategories']))
+                                                                            @foreach ($subcat['subcategories'] as $subsubcat)
+                                                                                <option value="{{ $subsubcat['id'] }}"
+                                                                                    @selected(old('category_id', $product->category_id ?? null) == $subsubcat['id'])>
+                                                                                    &nbsp;&nbsp;&nbsp;&nbsp;»
+                                                                                    {{ $subsubcat['name'] }}
+                                                                                </option>
+                                                                            @endforeach
+                                                                        @endif
+                                                                    @endforeach
+                                                                @endif
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+
+                                                    <!-- Categorías Secundarias -->
+                                                    <div class="mb-3">
+                                                        <label for="other_categories" class="form-label fw-semibold">
+                                                            <i class="fas fa-layer-group me-1 text-info"></i>Categorías
+                                                            Secundarias
+                                                        </label>
+                                                        <select name="other_categories[]" id="other_categories" multiple
+                                                            class="border-primary-subtle">
+                                                            @php
+                                                                $selectedCategories =
+                                                                    !empty($product) && isset($product->otherCategories)
+                                                                        ? $product->otherCategories
+                                                                            ->pluck('category_id')
+                                                                            ->toArray()
+                                                                        : [];
+                                                            @endphp
+                                                            @foreach ($getCategories as $cat)
+                                                                <option value="{{ $cat['id'] }}"
+                                                                    {{ in_array($cat['id'], $selectedCategories) ? 'selected' : '' }}>
+                                                                    {{ $cat['name'] }}
+                                                                </option>
+                                                                @if (!empty($cat['subcategories']))
+                                                                    @foreach ($cat['subcategories'] as $subcat)
+                                                                        <option value="{{ $subcat['id'] }}"
+                                                                            {{ in_array($subcat['id'], $selectedCategories) ? 'selected' : '' }}>
+                                                                            &nbsp;&nbsp;» {{ $subcat['name'] }}
+                                                                        </option>
+                                                                    @endforeach
+                                                                @endif
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+
+                                                    <!-- Botones de Selección -->
+                                                    <div class="d-flex gap-2 mb-3">
+                                                        <button type="button" id="select-all"
+                                                            class="btn btn-success btn-sm">
+                                                            <i class="fas fa-check-double me-1"></i>Seleccionar Todo
+                                                        </button>
+                                                        <button type="button" id="deselect-all"
+                                                            class="btn btn-outline-danger btn-sm">
+                                                            <i class="fas fa-times me-1"></i>Deseleccionar Todo
+                                                        </button>
+                                                    </div>
+
+                                                    <!-- Marca -->
+                                                    <div class="mb-3">
+                                                        <label for="brand_id" class="form-label fw-semibold">
+                                                            <i class="fas fa-copyright me-1 text-success"></i>Marca
+                                                        </label>
+                                                        <select name="brand_id" class="form-select border-primary-subtle">
+                                                            <option value="">Seleccionar Marca</option>
+                                                            @foreach ($brands as $brand)
+                                                                <option value="{{ $brand['id'] }}"
+                                                                    {{ old('brand_id', $product->brand_id ?? '') == $brand['id'] ? 'selected' : '' }}>
+                                                                    {{ $brand['name'] }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-info-circle me-2"></i>Información Básica
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body">
+                                                    <!-- Nombre del Producto -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="product_name">
+                                                            <i class="fas fa-pencil-alt me-1 text-primary"></i>Nombre del
+                                                            Producto*
+                                                        </label>
+                                                        <input type="text" class="form-control border-primary-subtle"
+                                                            id="product_name" name="product_name"
+                                                            value="{{ old('product_name', $product->product_name ?? '') }}"
+                                                            placeholder="Ingrese el nombre del producto" required>
+                                                    </div>
+
+                                                    <!-- URL del Producto -->
+                                                    @if (!empty($product->id))
+                                                        <div class="mb-3">
+                                                            <label class="form-label fw-semibold" for="product_url">
+                                                                <i class="fas fa-link me-1 text-info"></i>URL del Producto*
+                                                            </label>
+                                                            <input type="text"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_url" name="product_url"
+                                                                value="{{ old('product_url', $product->product_url ?? '') }}"
+                                                                placeholder="Ingrese la URL del producto">
+                                                        </div>
+                                                    @endif
+
+                                                    <!-- Código del Producto -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="product_code">
+                                                            <i class="fas fa-barcode me-1 text-success"></i>Código del
+                                                            Producto*
+                                                        </label>
+                                                        <input type="text" class="form-control border-primary-subtle"
+                                                            id="product_code" name="product_code"
+                                                            value="{{ old('product_code', $product->product_code ?? '') }}"
+                                                            placeholder="Ingrese el código del producto">
+                                                    </div>
+
+                                                    <!-- Colores -->
+                                                    <div class="row g-2">
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="product_color">
+                                                                <i class="fas fa-palette me-1 text-warning"></i>Color del
+                                                                Producto*
+                                                            </label>
+                                                            <input type="text"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_color" name="product_color"
+                                                                value="{{ old('product_color', $product->product_color ?? '') }}"
+                                                                placeholder="Ej: Rojo, Azul">
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="family_color">
+                                                                <i class="fas fa-swatchbook me-1 text-danger"></i>Familia
+                                                                de Color*
+                                                            </label>
+                                                            <select name="family_color"
+                                                                class="form-select border-primary-subtle">
+                                                                <option value="">Seleccionar Color</option>
+                                                                @foreach (\App\Models\Color::all() as $color)
+                                                                    <option value="{{ $color->name }}"
+                                                                        @selected(old('family_color', $product->family_color ?? null) == $color->name)>
+                                                                        {{ $color->name }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Sección: Precios y Atributos -->
+                                    <div class="row g-4 mb-4">
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-dollar-sign me-2"></i>Precios y Descuentos
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body">
+                                                    <!-- Grupo de Código -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="group_code">
+                                                            <i class="fas fa-code me-1 text-secondary"></i>Código de Grupo
+                                                        </label>
+                                                        <input type="text" class="form-control border-primary-subtle"
+                                                            id="group_code" name="group_code"
+                                                            value="{{ old('group_code', $product->group_code ?? '') }}"
+                                                            placeholder="Ingrese código de grupo">
+                                                    </div>
+
+                                                    <!-- Precio y Peso -->
+                                                    <div class="row g-2">
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="product_price">
+                                                                <i class="fas fa-tag me-1 text-success"></i>Precio*
+                                                            </label>
+                                                            <input type="text"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_price" name="product_price"
+                                                                value="{{ old('product_price', $product->product_price ?? '') }}"
+                                                                placeholder="0.00">
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="product_weight">
+                                                                <i class="fas fa-weight me-1 text-info"></i>Peso (GRAM)
+                                                            </label>
+                                                            <input type="text"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_weight" name="product_weight"
+                                                                value="{{ old('product_weight', $product->product_weight ?? '') }}"
+                                                                placeholder="0">
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- GST y Descuento -->
+                                                    <div class="row g-2 mt-2">
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="product_gst">
+                                                                <i class="fas fa-percentage me-1 text-warning"></i>GST (%)
+                                                            </label>
+                                                            <input type="text"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_gst" name="product_gst"
+                                                                value="{{ old('product_gst', $product->product_gst ?? '') }}"
+                                                                placeholder="0">
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="product_discount">
+                                                                <i class="fas fa-tags me-1 text-danger"></i>Descuento
+                                                            </label>
+                                                            <input type="number" step="0.01"
+                                                                class="form-control border-primary-subtle"
+                                                                id="product_discount" name="product_discount"
+                                                                value="{{ old('product_discount', $product->product_discount ?? '') }}"
+                                                                placeholder="0.00">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div
+                                                    class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-list-alt me-2"></i>Atributos del Producto
+                                                    </h6>
+                                                    <span class="badge bg-primary">Variantes</span>
+                                                </div>
+                                                <div class="card-body">
+                                                    <div class="field_wrapper">
+                                                        <div class="d-flex align-items-center gap-2 mb-2 attribute_row">
+                                                            <input name="size[]" type="text"
+                                                                class="form-control flex-fill border-primary-subtle"
+                                                                placeholder="Talla">
+                                                            <input name="sku[]" type="text"
+                                                                class="form-control flex-fill border-primary-subtle"
+                                                                placeholder="SKU">
+                                                            <input name="price[]" type="text"
+                                                                class="form-control flex-fill border-primary-subtle"
+                                                                placeholder="Precio">
+                                                            <input name="stock[]" type="text"
+                                                                class="form-control flex-fill border-primary-subtle"
+                                                                placeholder="Stock">
+                                                            <input name="sort[]" type="text"
+                                                                class="form-control flex-fill border-primary-subtle"
+                                                                placeholder="Orden">
+                                                            <div style="width: 60px;">
+                                                                <a href="javascript:void(0);"
+                                                                    class="btn btn-sm btn-success add_button"
+                                                                    title="Agregar Fila">
+                                                                    <i class="fa fa-plus"></i>
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- Atributos Existentes -->
+                                                    @if (isset($product['attributes']) && $product['attributes']->isNotEmpty())
+                                                        <div class="mt-4">
+                                                            <label class="form-label fw-semibold mb-3">Atributos
+                                                                Existentes</label>
+                                                            <div class="table-responsive">
+                                                                <table
+                                                                    class="table table-bordered table-hover align-middle mb-0">
+                                                                    <thead class="table-primary text-center">
+                                                                        <tr>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">Talla</th>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">SKU</th>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">Precio</th>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">Stock</th>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">Orden</th>
+                                                                            <th style="width: 15%;"
+                                                                                class="bg-primary text-white">Acciones</th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        @foreach ($product['attributes'] as $attribute)
+                                                                            <input type="hidden" name="attrId[]"
+                                                                                value="{{ $attribute['id'] }}">
+                                                                            <tr class="text-center">
+                                                                                <td class="fw-semibold">
+                                                                                    {{ $attribute['size'] }}</td>
+                                                                                <td><code
+                                                                                        class="text-success">{{ $attribute['sku'] }}</code>
+                                                                                </td>
+                                                                                <td>
+                                                                                    <input type="number"
+                                                                                        name="update_price[]"
+                                                                                        value="{{ $attribute['price'] }}"
+                                                                                        class="form-control text-center border-success-subtle"
+                                                                                        required>
+                                                                                </td>
+                                                                                <td>
+                                                                                    <input type="number"
+                                                                                        name="update_stock[]"
+                                                                                        value="{{ $attribute['stock'] }}"
+                                                                                        class="form-control text-center border-info-subtle"
+                                                                                        required>
+                                                                                </td>
+                                                                                <td>
+                                                                                    <input type="number"
+                                                                                        name="update_sort[]"
+                                                                                        value="{{ $attribute['sort'] }}"
+                                                                                        class="form-control text-center border-warning-subtle"
+                                                                                        required>
+                                                                                </td>
+                                                                                <td>
+                                                                                    <div class="btn-group btn-group-sm"
+                                                                                        role="group">
+                                                                                        @if ($attribute['status'] == 1)
+                                                                                            <a href="javascript:void(0)"
+                                                                                                class="updateAttributeStatus btn btn-outline-success"
+                                                                                                data-attribute-id="{{ $attribute->id }}"
+                                                                                                title="Activo">
+                                                                                                <i class="fas fa-toggle-on"
+                                                                                                    data-status="Active"></i>
+                                                                                            </a>
+                                                                                        @else
+                                                                                            <a href="javascript:void(0)"
+                                                                                                class="updateAttributeStatus btn btn-outline-secondary"
+                                                                                                data-attribute-id="{{ $attribute->id }}"
+                                                                                                title="Inactivo">
+                                                                                                <i class="fas fa-toggle-off"
+                                                                                                    data-status="Inactive"></i>
+                                                                                            </a>
+                                                                                        @endif
+                                                                                        <a title="Eliminar Atributo"
+                                                                                            href="javascript:void(0)"
+                                                                                            class="confirmDelete btn btn-outline-danger"
+                                                                                            data-module="product-attribute"
+                                                                                            data-id="{{ $attribute['id'] }}">
+                                                                                            <i
+                                                                                                class="fas fa-trash-alt"></i>
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </td>
+                                                                            </tr>
+                                                                        @endforeach
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Sección: Multimedia -->
+                                    <div class="row g-4 mb-4">
+                                        <!-- Imagen Principal -->
+                                        <div class="col-md-4">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-image me-2"></i>Imagen Principal
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body text-center">
+                                                    <label for="mainImageDropzone" class="form-label fw-semibold">
+                                                        <i class="fas fa-upload me-1"></i>Subir Imagen (Max 500 KB)
+                                                    </label>
+                                                    <div class="dropzone border-dashed rounded-3 p-4 mb-3"
+                                                        id="mainImageDropzone"></div>
+                                                    <input type="hidden" name="main_image" id="main_image_hidden">
+                                                    <div id="mainImageDropzoneError" class="text-danger mt-1"
+                                                        style="display: none;"></div>
+
+                                                    @if (!empty($product->main_image) && file_exists(public_path('front/images/products/' . $product->main_image)))
+                                                        <div class="sortable-wrapper d-flex justify-content-center py-2">
+                                                            <div class="sortable-item position-relative">
+                                                                <a target="_blank"
+                                                                    href="{{ url('front/images/products/' . $product->main_image) }}">
+                                                                    <img src="{{ url('product-image/thumbnail/' . $product->main_image) }}"
+                                                                        class="img-thumbnail shadow-sm"
+                                                                        style="width: 120px; height: 120px; object-fit: cover;"
+                                                                        alt="Main product image">
+                                                                </a>
+                                                                <a href="javascript:void(0)"
+                                                                    class="confirmDeleted btn btn-sm btn-danger position-absolute rounded-circle"
+                                                                    style="top: -5px; right: -5px; width: 25px; height: 25px;"
+                                                                    data-module="product-main-image"
+                                                                    data-id="{{ $product->id }}"
+                                                                    data-image="{{ $product->main_image }}">
+                                                                    <i class="fas fa-times"></i>
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Imágenes Alternativas -->
+                                        <div class="col-md-4">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-images me-2"></i>Imágenes Alternativas
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body text-center">
+                                                    <label for="productImagesDropzone" class="form-label fw-semibold">
+                                                        <i class="fas fa-upload me-1"></i>Subir Múltiples (Max 500 KB)
+                                                    </label>
+                                                    <div class="dropzone border-dashed rounded-3 p-4 mb-3"
+                                                        id="productImagesDropzone"></div>
+                                                    <input type="hidden" name="product_images"
+                                                        id="product_images_hidden">
+
+                                                    @isset($product)
+                                                        @if ($product->relationLoaded('product_images') && $product->product_images->isNotEmpty())
+                                                            @if ($product->product_images->count() > 1)
+                                                                <p class="drag-instruction text-muted small mt-2">
+                                                                    <i class="fas fa-arrows-alt me-1"></i>
+                                                                    Arrastra y suelta para reordenar
+                                                                </p>
+                                                            @endif
+
+                                                            <div id="sortable-images"
+                                                                class="sortable-wrapper d-flex flex-wrap gap-3 justify-content-center py-2">
+                                                                @foreach ($product->product_images as $img)
+                                                                    @if ($img->image && file_exists(public_path('front/images/products/' . $img->image)))
+                                                                        <div class="sortable-item position-relative"
+                                                                            data-id="{{ $img->id }}">
+                                                                            <a target="_blank"
+                                                                                href="{{ url('front/images/products/' . $img->image) }}">
+                                                                                <img src="{{ url('product-image/thumbnail/' . $img->image) }}"
+                                                                                    class="img-thumbnail shadow-sm"
+                                                                                    style="width: 80px; height: 80px; object-fit: cover;"
+                                                                                    alt="Product image">
+                                                                            </a>
+                                                                            <a class="confirmDelete btn btn-sm btn-danger position-absolute rounded-circle"
+                                                                                style="top: -5px; right: -5px; width: 25px; height: 25px;"
+                                                                                data-module="product-image"
+                                                                                data-id="{{ $img->id }}"
+                                                                                data-image="{{ $img->image }}">
+                                                                                <i class="fas fa-times"></i>
+                                                                            </a>
+                                                                        </div>
+                                                                    @endif
+                                                                @endforeach
+                                                            </div>
+                                                        @endif
+                                                    @endisset
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Video del Producto -->
+                                        <div class="col-md-4">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-video me-2"></i>Video del Producto
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body text-center">
+                                                    <label class="form-label fw-semibold" for="product_video_dropzone">
+                                                        <i class="fas fa-upload me-1"></i>Subir Video (Max 2 MB)
+                                                    </label>
+                                                    <div class="dropzone border-dashed rounded-3 p-4 mb-3"
+                                                        id="productVideoDropzone"></div>
+                                                    <input type="hidden" name="product_video" id="product_video_hidden">
+
+                                                    @if (!empty($product->product_video))
+                                                        <div
+                                                            class="d-flex justify-content-center align-items-center gap-2 mt-2">
+                                                            <a target="_blank"
+                                                                href="{{ url('front/videos/products/' . $product['product_video']) }}"
+                                                                class="btn btn-sm btn-info d-flex align-items-center">
+                                                                <i class="fa fa-eye me-1"></i> Ver Video
+                                                            </a>
+                                                            <button type="button"
+                                                                class="confirmDelete btn btn-sm btn-danger rounded-circle d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-module="product_video"
+                                                                data-id="{{ $product['id'] }}"
+                                                                data-image="{{ $product['product_video'] }}">
+                                                                <i class="fas fa-trash"></i>
+                                                            </button>
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Sección: Descripciones y Meta -->
+                                    <div class="row g-4 mb-4">
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-file-alt me-2"></i>Descripciones
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body">
+                                                    <!-- Cuidado de Lavado -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="wash_care">
+                                                            <i class="fas fa-tshirt me-1 text-info"></i>Cuidado de Lavado
+                                                        </label>
+                                                        <textarea class="form-control border-primary-subtle" name="wash_care" rows="3"
+                                                            placeholder="Instrucciones de cuidado...">{{ old('wash_care', $product->wash_care ?? '') }}</textarea>
+                                                    </div>
+
+                                                    <!-- Descripción del Producto -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="product_description">
+                                                            <i class="fas fa-align-left me-1 text-success"></i>Descripción
+                                                            del Producto
+                                                        </label>
+                                                        <textarea class="form-control border-primary-subtle" name="description" rows="4"
+                                                            placeholder="Descripción detallada del producto...">{{ old('description', $product->description ?? '') }}</textarea>
+                                                    </div>
+
+                                                    <!-- Palabras Clave -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="search_keywords">
+                                                            <i class="fas fa-key me-1 text-warning"></i>Palabras Clave de
+                                                            Búsqueda
+                                                        </label>
+                                                        <textarea class="form-control border-primary-subtle" name="search_keywords" rows="2"
+                                                            placeholder="Palabras clave separadas por comas...">{{ old('search_keywords', $product->search_keywords ?? '') }}</textarea>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <div class="card border-0 shadow-sm h-100">
+                                                <div class="card-header bg-light py-3">
+                                                    <h6 class="mb-0 text-primary">
+                                                        <i class="fas fa-search me-2"></i>SEO y Configuración
+                                                    </h6>
+                                                </div>
+                                                <div class="card-body">
+                                                    <!-- Filtros -->
+                                                    @php
+                                                        $filters = \App\Models\Filter::with([
+                                                            'values' => function ($q) {
+                                                                $q->where('status', 1)->orderBy('sort', 'asc');
+                                                            },
+                                                        ])
+                                                            ->where('status', 1)
+                                                            ->orderBy('sort', 'asc')
+                                                            ->get();
+
+                                                        $selectedValues = isset($product)
+                                                            ? $product->filterValues->pluck('id')->toArray()
+                                                            : [];
+                                                    @endphp
+
+                                                    @foreach ($filters as $filter)
+                                                        <div class="mb-3">
+                                                            <label class="fw-semibold">
+                                                                <i class="fas fa-filter me-1 text-primary"></i>
+                                                                {{ ucwords($filter->filter_name) }}
+                                                            </label>
+                                                            <select name="filter_values[{{ $filter->id }}]"
+                                                                class="form-select border-primary-subtle">
+                                                                <option value="">-- Seleccionar
+                                                                    {{ ucwords($filter->filter_name) }} --</option>
+                                                                @foreach ($filter->values as $value)
+                                                                    <option value="{{ $value->id }}"
+                                                                        {{ in_array($value->id, $selectedValues) ? 'selected' : '' }}>
+                                                                        {{ ucfirst($value->value) }}
+                                                                    </option>
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+                                                    @endforeach
+
+                                                    <!-- Meta Información -->
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="meta_title">
+                                                            <i class="fas fa-heading me-1 text-info"></i>Meta Título
+                                                        </label>
+                                                        <input class="form-control border-primary-subtle"
+                                                            name="meta_title"
+                                                            value="{{ old('meta_title', $product->meta_title ?? '') }}"
+                                                            placeholder="Título para SEO">
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="meta_description">
+                                                            <i class="fas fa-align-center me-1 text-success"></i>Meta
+                                                            Descripción
+                                                        </label>
+                                                        <input class="form-control border-primary-subtle"
+                                                            name="meta_description"
+                                                            value="{{ old('meta_description', $product->meta_description ?? '') }}"
+                                                            placeholder="Descripción para SEO">
+                                                    </div>
+
+                                                    <div class="mb-3">
+                                                        <label class="form-label fw-semibold" for="meta_keywords">
+                                                            <i class="fas fa-tags me-1 text-warning"></i>Meta Keywords
+                                                        </label>
+                                                        <input class="form-control border-primary-subtle"
+                                                            name="meta_keywords"
+                                                            value="{{ old('meta_keywords', $product->meta_keywords ?? '') }}"
+                                                            placeholder="Palabras clave para SEO">
+                                                    </div>
+
+                                                    <!-- Configuraciones Adicionales -->
+                                                    <div class="row g-2">
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="sort">
+                                                                <i class="fas fa-sort me-1 text-secondary"></i>Orden
+                                                            </label>
+                                                            <input class="form-control border-primary-subtle"
+                                                                name="sort"
+                                                                value="{{ old('sort', $product->sort ?? '') }}"
+                                                                placeholder="0">
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <label class="form-label fw-semibold" for="is_featured">
+                                                                <i class="fas fa-star me-1 text-warning"></i>Destacado
+                                                            </label>
+                                                            <select name="is_featured"
+                                                                class="form-select border-primary-subtle">
+                                                                <option value="No" @selected(old('is_featured', $product->is_featured ?? 'No') == 'No')>No
+                                                                </option>
+                                                                <option value="Yes" @selected(old('is_featured', $product->is_featured ?? 'No') == 'Yes')>Sí
+                                                                </option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Footer del Formulario -->
+                                <div class="card-footer bg-light py-3 text-center">
+                                    <button type="submit" class="btn btn-primary btn-lg px-5">
+                                        <i class="fas fa-save me-2"></i>
+                                        {{ isset($product) ? 'Actualizar Producto' : 'Crear Producto' }}
+                                    </button>
+                                    <a href="{{ route('products.index') }}"
+                                        class="btn btn-outline-secondary btn-lg px-5 ms-2">
+                                        <i class="fas fa-arrow-left me-2"></i>Cancelar
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <style>
+        .border-dashed {
+            border: 2px dashed #dee2e6 !important;
+        }
+
+        .border-primary-subtle {
+            border-color: #b6d4fe !important;
+        }
+
+        .border-success-subtle {
+            border-color: #a3cfbb !important;
+        }
+
+        .border-info-subtle {
+            border-color: #9eeaf9 !important;
+        }
+
+        .border-warning-subtle {
+            border-color: #ffe69c !important;
+        }
+
+        .card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1) !important;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .btn {
+            border-radius: 6px;
+            font-weight: 500;
+        }
+
+        .table th {
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .badge {
+            font-weight: 500;
+        }
+
+        .dropzone {
+            background: #f8f9fa;
+            transition: background-color 0.3s ease;
+        }
+
+        .dropzone:hover {
+            background: #e9ecef;
+        }
+
+        .img-thumbnail {
+            transition: transform 0.2s ease;
+        }
+
+        .img-thumbnail:hover {
+            transform: scale(1.05);
+        }
+
+        .attribute_row input {
+            font-size: 0.875rem;
+        }
+
+        /* Estilos para Tom Select mejorados */
+        .ts-control {
+            border-color: #b6d4fe !important;
+            border-radius: 6px !important;
+        }
+
+        .ts-dropdown {
+            border-radius: 6px !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .ts-dropdown [data-selectable].option.active,
+        .ts-dropdown [data-selectable].option:hover,
+        .ts-dropdown [data-selectable].option:focus {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        .ts-dropdown [data-selectable].option.selected {
+            background-color: #0056b3;
+            color: #fff;
+        }
+    </style>
+@endsection
+
+@section('scripts')
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            // Inicializa Tom-Select
+            const tomSelectInstance = new TomSelect("#other_categories", {
+                const tomSelectInstance = new TomSelect("#other_categories", {
+                    plugins: ['remove_button'],
+                    persist: false,
+                    create: false,
+                    hideSelected: true,
+                    maxItems: null,
+                    openOnFocus: false, // <- Nueva opción
+                    render: {
+                        option: function(data, escape) {
+                            return '<div class="d-flex align-items-center">' +
+                                '<i class="fas fa-tag me-2 text-muted"></i>' +
+                                '<span>' + escape(data.text) + '</span>' +
+                                '</div>';
+                        },
+                        item: function(data, escape) {
+                            return '<div class="badge bg-primary me-1">' + escape(data.text) +
+                                '</div>';
+                        }
+                    }
+                });
+                plugins: ['remove_button'],
+                persist: false,
+                create: false,
+                hideSelected: true,
+                maxItems: null,
+                openOnFocus: false,
+                render: {
+                    option: function(data, escape) {
+                        return '<div class="d-flex align-items-center">' +
+                            '<i class="fas fa-tag me-2 text-muted"></i>' +
+                            '<span>' + escape(data.text) + '</span>' +
+                            '</div>';
+                    },
+                    item: function(data, escape) {
+                        return '<div class="badge bg-primary me-1">' + escape(data.text) + '</div>';
+                    }
+                }
+            });
+
+            // Botones de selección/deselección
+            document.getElementById('select-all').addEventListener('click', function() {
+                const allValues = Object.keys(tomSelectInstance.options);
+                tomSelectInstance.setValue(allValues);
+            });
+
+            document.getElementById('deselect-all').addEventListener('click', function() {
+                tomSelectInstance.clear();
+            });
+
+            // Validación del formulario
+            (() => {
+                'use strict';
+                const forms = document.querySelectorAll('.needs-validation');
+                Array.from(forms).forEach((form) => {
+                    form.addEventListener('submit', (event) => {
+                        if (!form.checkValidity()) {
+                            event.preventDefault();
+                            event.stopPropagation();
+
+                            // Efecto visual para campos inválidos
+                            const invalidFields = form.querySelectorAll(':invalid');
+                            invalidFields.forEach(field => {
+                                field.classList.add('is-invalid');
+                                field.classList.remove('border-primary-subtle');
+                            });
+                        }
+                        form.classList.add('was-validated');
+                    }, false);
+                });
+            })();
+
+            // Efectos visuales para campos
+            const formControls = document.querySelectorAll('.form-control, .form-select');
+            formControls.forEach(control => {
+                control.addEventListener('focus', function() {
+                    this.classList.add('shadow-sm');
+                });
+                control.addEventListener('blur', function() {
+                    this.classList.remove('shadow-sm');
+                });
+            });
+        });
+    </script>
+@endsection
